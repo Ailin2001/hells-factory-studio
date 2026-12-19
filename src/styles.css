@@ -652,3 +652,4 @@ body.edleft .hsplit{display:none}
 body.edleft .left .editor{flex:none;max-height:none;border-top:var(--bw) solid var(--frame)}
 body.edleft .left .stage{min-height:180px}
 body.edleft .left .ed-act .btn{white-space:nowrap}
+body:not(.rowchips) .row .chips{display:none}

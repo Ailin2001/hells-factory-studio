@@ -65,7 +65,7 @@ const pk = k => 'p:' + S.pid + ':' + k;
 const curProj = () => PJ.list.find(x => x.id === S.pid) || PJ.list[0];
 const old = store.get('settings', {}) || {};
 const saved = store.get('settings2', null) || {};
-const VIEW_DEF = { autoNext: true, follow: true, overlay: true, ovColor: true, subPos: 8, rate: 1, left: null, showSrc: true, clickPlay: true, edLeft: true, wspan: 8, aiRules: AI_RULES, aiTier: 'default' };
+const VIEW_DEF = { autoNext: true, follow: true, overlay: true, ovColor: true, subPos: 8, rate: 1, left: null, showSrc: true, clickPlay: true, edLeft: false, rowChips: false, wspan: 8, aiRules: AI_RULES, aiTier: 'default' };
 const S = {
   pid: PJ.cur,
   view: Object.assign({}, VIEW_DEF, saved.view || {}),
@@ -941,8 +941,10 @@ async function ensureAudio(v) {
     a.status = 'pitch'; drawWave();
     a.track = await pitchTrack(pcm, ab.sampleRate, () => sleep(0));
     a.status = 'ok';
-    S.eps.forEach((ep, i) => { if (epVideo(i) === v) ep.dirty = true; });
-    renderList(); renderStats(); loadEditor();
+    /* update only the rows of this episode, in place; a full re-render here made the list jump and the video stutter */
+    S.eps.forEach((ep, i) => { if (epVideo(i) === v) { ep.dirty = true; ensureQA(i); updateEpRows(i); } });
+    renderStats();
+    if (document.activeElement !== ta) loadEditor();
   } catch (e) { a.status = 'err'; a.err = e && e.message; }
   drawWave();
   return a;
@@ -2689,6 +2691,7 @@ function xlBook(eps, per, withIss) {
 
 /* ---------- list / editor sizes: drag the bar between them, or shrink the editor with one button ---------- */
 if ('ResizeObserver' in window) { let rw = 0; new ResizeObserver(en => { const w = Math.round(en[0].contentRect.width); if (Math.abs(w - rw) > 20) { rw = w; measureRows(); } }).observe(list); }
+if (S.view.layoutV !== 2) { S.view.layoutV = 2; S.view.edLeft = false; S.view.edMini = true; saveSettings(); }
 (function editorSize() {
   const ed = $('editor'), hs = $('hsplit'), pane = ed.parentElement;
   const setH = h => { delete ed.dataset.playLock; if (h) { ed.style.height = h + 'px'; ed.style.maxHeight = 'none'; } else { ed.style.height = ''; ed.style.maxHeight = ''; } };
@@ -2714,6 +2717,9 @@ function placeEditor() {
 }
 placeEditor();
 viewChk('oEdLeft', 'edLeft', placeEditor);
+/* issue labels under each row are off by default: they appear when checks finish and change the row height */
+const applyChips = () => { document.body.classList.toggle('rowchips', !!S.view.rowChips); measureRows(); };
+applyChips(); viewChk('oChips', 'rowChips', applyChips);
 (function denseRows() {
   const setDense = on => { list.classList.toggle('dense', !!on); $('tDense').setAttribute('aria-pressed', String(!!on)); };
   setDense(S.view.dense);
@@ -2725,7 +2731,7 @@ setSaveState('none');
 $('bKeys').onclick = () => openM('mKeys');
 setInterval(() => { if (saveMode === 'dirty') saveNow(false); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(false); });
-$('oNext').checked = S.view.autoNext; $('oFollow').checked = S.view.follow; $('oOv').checked = S.view.overlay; $('oOvColor').checked = S.view.ovColor; $('oClickPlay').checked = S.view.clickPlay; $('oEdLeft').checked = !!S.view.edLeft;
+$('oNext').checked = S.view.autoNext; $('oFollow').checked = S.view.follow; $('oOv').checked = S.view.overlay; $('oOvColor').checked = S.view.ovColor; $('oClickPlay').checked = S.view.clickPlay; $('oEdLeft').checked = !!S.view.edLeft; $('oChips').checked = !!S.view.rowChips;
 $('oPos').value = S.view.subPos; cap.style.bottom = S.view.subPos + '%';
 $('rate').value = String(S.view.rate);
 if ($('rate').value !== String(S.view.rate)) { S.view.rate = 1; $('rate').value = '1'; }

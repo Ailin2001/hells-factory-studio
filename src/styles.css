@@ -203,10 +203,11 @@ body.asking .main{padding-right:404px}
 .gl{text-decoration:underline dotted var(--good);text-decoration-thickness:2px;text-underline-offset:4px}
 .hit{background:var(--hl-hit);border-radius:2px}
 
-/* cue list: each episode block off screen is skipped by layout and paint so playback stays smooth.
-   Only the block level uses content-visibility: WebKit (Mac) collapses blocks when rows inside use it too. */
+/* cue list: each episode block off screen is skipped by layout and paint so playback stays smooth. Every block's real
+   height is measured in the background right after the list is drawn (measureBlocks), so skipped blocks keep their true
+   size and the scroll position never shifts by itself. Rows themselves are never skipped (that needed guessed heights). */
 .list{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;position:relative;contain:strict}
-.epb{content-visibility:auto}
+.epb{content-visibility:auto;contain-intrinsic-size:auto 600px}
 .eph{position:sticky;top:0;z-index:2;display:flex;gap:10px;align-items:baseline;padding:7px 14px;background:var(--panel2);border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}
 .eph b{font-family:var(--font-pixel);font-weight:400;font-size:12px;color:var(--mute);white-space:nowrap}
 .eph.cur b{color:var(--accent)}
@@ -435,7 +436,7 @@ details.why p{margin:8px 0 2px}
 .seg button .cnt.ed{color:var(--warn)}
 .seg button[aria-pressed="true"] .cnt{color:inherit}
 /* Chromium (Windows app, Chrome, Edge) also skips single rows off screen; WebKit must not (it collapses the blocks) */
-body.cvrows .row{content-visibility:auto;contain-intrinsic-size:auto var(--rowh,60px)}
+
 
 /* ================= Y2K desktop skin: outlined windows, gradient title bars, pixel type, pastel grid.
    Night = synthwave: deep violet, neon outlines, sunset bars. Spacing stays roomy. ================= */
@@ -636,7 +637,7 @@ kbd{border-color:var(--frame)}
 .list.dense .chips{margin:0 0 1px}
 .list.dense .chip{font-size:10.5px;line-height:14px}
 .list.dense .eph{padding:4px 14px}
-body.cvrows .list.dense .row{contain-intrinsic-size:auto var(--rowh,27px)}
+
 .tc .tsep{display:none;font-style:normal}
 .list.dense .tc .tsep{display:inline}
 .list.dense .row{grid-template-columns:34px 22px 192px minmax(0,1fr) 40px}

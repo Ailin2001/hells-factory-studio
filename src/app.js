@@ -344,7 +344,7 @@ function renderList() {
       if (!passFilter(ep, ep.cues[ci], re)) continue;
       const h = rowHtml(ei, ci, re); rowCache.set(`r-${ei}-${ci}`, h); rows += h; n++;
     }
-    if (n) html += `<div class="epb" id="b-${ei}" style="contain-intrinsic-size:auto calc(${n} * var(--rowh, 60px) + 36px)">` + headHtml(ei) + rows + '</div>';
+    if (n) html += `<div class="epb" id="b-${ei}">` + headHtml(ei) + rows + '</div>';
     else if (!re && S.filter === 'all') html += `<div class="epb" id="b-${ei}">` + headHtml(ei) + '<div class="none">ไฟล์นี้ไม่มีคิวซับ</div></div>';
   });
   if (!html) html = `<div class="none">ไม่มีคิวที่ตรงกับตัวกรองนี้</div>`;
@@ -362,6 +362,7 @@ function updateEpRows(ei) {
     if (rowCache.get(id) !== h) { el.outerHTML = h; rowCache.set(id, h); }
   }
   refreshHead(ei);
+  const b = $('b-' + ei); if (b) { delete b.dataset.h; measureBlocks(false); }
 }
 function updateFindInfo(rawRe) {
   const el = $('findInfo');
@@ -373,12 +374,27 @@ function updateFindInfo(rawRe) {
   el.textContent = n ? `เจอใน译文 ${n} จุด ใน ${eps.size} ตอน` : 'ไม่เจอใน译文';
 }
 function refreshHead(ei) { const h = $('h-' + ei); if (h && S.eps[ei]) h.outerHTML = headHtml(ei); }
-function measureRows() {
-  requestAnimationFrame(() => {
-    const hs = [...list.querySelectorAll('.row')].slice(0, 400).map(r => r.offsetHeight).filter(h => h > 0).sort((a, b) => a - b);
-    if (hs.length >= 3) list.style.setProperty('--rowh', hs[Math.floor(hs.length / 2)] + 'px');
-  });
+/* Give every episode block its real height. A block that was never on screen would otherwise be laid out with a guess,
+   and when it is finally drawn everything below moves; that is what made the list jump during playback. A few blocks
+   are measured per frame (about 150 rows), so even a 9,000-cue list is done in about a second without a hitch. */
+let measureGen = 0;
+function measureBlocks(all) {
+  const gen = ++measureGen;
+  const todo = [...list.querySelectorAll('.epb')].filter(b => all || !b.dataset.h);
+  if (all) todo.forEach(b => { delete b.dataset.h; });
+  const step = () => {
+    if (gen !== measureGen || !list.isConnected) return;
+    const batch = []; let rows = 0;
+    while (todo.length && rows < 150) { const b = todo.shift(); if (!b.isConnected) continue; batch.push(b); rows += b.childElementCount; }
+    if (!batch.length) return;
+    batch.forEach(b => { b.style.contentVisibility = 'visible'; });
+    const hs = batch.map(b => b.offsetHeight);
+    batch.forEach((b, i) => { if (hs[i] > 0) { b.style.containIntrinsicSize = `auto ${hs[i]}px`; b.dataset.h = hs[i]; } b.style.contentVisibility = ''; });
+    if (todo.length) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
+const measureRows = () => measureBlocks(true);
 function setRowClass(ei, ci, cls, on) { const el = $(`r-${ei}-${ci}`); if (el) el.classList.toggle(cls, on); }
 function syncMulti() { list.querySelectorAll('.row.msel').forEach(r => r.classList.remove('msel')); for (const k of S.multi) { const [e, c] = k.split(':'); setRowClass(+e, +c, 'msel', true); } }
 const topIn = el => { let t = 0, x = el; while (x && x !== list && list.contains(x)) { t += x.offsetTop; x = x.offsetParent; } return t; };
@@ -460,6 +476,8 @@ function loadEditor() {
   $('dur').textContent = ep.noTime ? 'ไฟล์นี้ไม่มีไทม์โค้ด' : isFinite(c.em - c.sm) ? ((c.em - c.sm) / 1000).toFixed(3) + ' วิ' + (q.cps != null ? ` · ${q.cps.toFixed(1)} cps` : '') : '';
   if (ta.value !== c.t) ta.value = c.t;
   paintBack(); edCounts(); edIssues(); applyLock();
+  /* the editor keeps one height from cue to cue (a long issue list scrolls inside it), so the list above never resizes */
+  if (typeof lockEditor === 'function' && !$('editor').classList.contains('mini')) lockEditor(true);
 }
 function paintBack() {
   const c = curCue(), t = ta.value;
@@ -815,7 +833,8 @@ function queueFollow(ei, ci) {
     followJob = 0;
     if (S.cur !== ei || followTo < 0 || !S.eps[ei] || !S.eps[ei].cues[followTo]) return;
     if (followHeld) return;
-    if (document.activeElement !== ta) select(ei, followTo, { seek: false, wave: false, scroll: false });
+    /* a cue hidden by the filter or search is not in the list: leave the selection and editor where they are */
+    if (document.activeElement !== ta && $(`r-${ei}-${followTo}`)) select(ei, followTo, { seek: false, wave: false, scroll: false });
   }, fast ? 160 : 0);
 }
 function tick() {
@@ -848,7 +867,6 @@ function lockEditor(on) {
   else if (ed.dataset.playLock) { ed.style.height = ''; delete ed.dataset.playLock; }
 }
 video.addEventListener('play', () => { updateTransport(); lockEditor(true); if (followHeld) resumeFollow(false); loop(); });
-video.addEventListener('pause', () => lockEditor(false));
 list.addEventListener('wheel', holdFollow, { passive: true });
 list.addEventListener('touchmove', holdFollow, { passive: true });
 list.addEventListener('pointerdown', e => { if (e.target === list || e.offsetX > list.clientWidth) holdFollow(); });
@@ -2691,7 +2709,6 @@ if ('ResizeObserver' in window) { let rw = 0; new ResizeObserver(en => { const w
   $('tDense').onclick = () => { S.view.dense = !S.view.dense; setDense(S.view.dense); saveSettings(); measureRows(); if (S.sel) scrollRow(S.sel.e, S.sel.c, true); };
 })();
 /* ---------- start ---------- */
-if (/Chrome|Chromium|Edg\//.test(navigator.userAgent)) document.body.classList.add('cvrows');
 window.__hfState = () => S; // read-only peek for automated tests
 setSaveState('none');
 $('bKeys').onclick = () => openM('mKeys');

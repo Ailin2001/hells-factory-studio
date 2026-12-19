@@ -209,6 +209,8 @@ try {
     check('scrolling by hand during playback: list stays where the person put it', Math.abs(st1 - st0) < 5, { st0, st1 });
     check('"back to the playing line" button appears', await page.isVisible('#followBack'));
     await page.click('#followBack'); await sleep(1500);
+    /* cues in this job have 20 ms gaps, so wait for a frame where a cue is playing */
+    await page.waitForSelector('.row.play', { timeout: 3000 }).catch(() => {});
     const vis = await page.evaluate(() => { const lr = document.getElementById('list').getBoundingClientRect(), p = document.querySelector('.row.play'); if (!p) return 'no playing row'; const b = p.getBoundingClientRect(); return b.top >= lr.top + 20 && b.bottom <= lr.bottom; });
     check('button brings the list back to the playing line', vis === true, vis);
     await shot('09b-follow');

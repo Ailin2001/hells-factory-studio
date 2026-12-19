@@ -344,11 +344,12 @@ function renderList() {
       if (!passFilter(ep, ep.cues[ci], re)) continue;
       const h = rowHtml(ei, ci, re); rowCache.set(`r-${ei}-${ci}`, h); rows += h; n++;
     }
-    if (n) html += `<div class="epb" id="b-${ei}" style="contain-intrinsic-size:auto ${n * 60 + 36}px">` + headHtml(ei) + rows + '</div>';
+    if (n) html += `<div class="epb" id="b-${ei}" style="contain-intrinsic-size:auto calc(${n} * var(--rowh, 60px) + 36px)">` + headHtml(ei) + rows + '</div>';
     else if (!re && S.filter === 'all') html += `<div class="epb" id="b-${ei}">` + headHtml(ei) + '<div class="none">ไฟล์นี้ไม่มีคิวซับ</div></div>';
   });
   if (!html) html = `<div class="none">ไม่มีคิวที่ตรงกับตัวกรองนี้</div>`;
   list.innerHTML = html;
+  measureRows();
   updateFindInfo(rawRe);
   renderCodeFilter();
 }
@@ -372,6 +373,12 @@ function updateFindInfo(rawRe) {
   el.textContent = n ? `เจอใน译文 ${n} จุด ใน ${eps.size} ตอน` : 'ไม่เจอใน译文';
 }
 function refreshHead(ei) { const h = $('h-' + ei); if (h && S.eps[ei]) h.outerHTML = headHtml(ei); }
+function measureRows() {
+  requestAnimationFrame(() => {
+    const hs = [...list.querySelectorAll('.row')].slice(0, 400).map(r => r.offsetHeight).filter(h => h > 0).sort((a, b) => a - b);
+    if (hs.length >= 3) list.style.setProperty('--rowh', hs[Math.floor(hs.length / 2)] + 'px');
+  });
+}
 function setRowClass(ei, ci, cls, on) { const el = $(`r-${ei}-${ci}`); if (el) el.classList.toggle(cls, on); }
 function syncMulti() { list.querySelectorAll('.row.msel').forEach(r => r.classList.remove('msel')); for (const k of S.multi) { const [e, c] = k.split(':'); setRowClass(+e, +c, 'msel', true); } }
 const topIn = el => { let t = 0, x = el; while (x && x !== list && list.contains(x)) { t += x.offsetTop; x = x.offsetParent; } return t; };
@@ -776,15 +783,39 @@ let actives = [];
 /* While the video plays, a cue change only swaps a row class and the overlay inside the frame; moving the selection,
    the editor and the list scroll happen right after, once per change (and only the last one if several land at once). */
 let followJob = 0, followTo = -1;
+/* When the person scrolls the list (wheel, touch, scrollbar, PageUp/Down) while the video plays, the list stops following
+   until they press "back to the playing line" or start playback again. Otherwise it would yank them away mid-read. */
+let followHeld = false;
+function holdFollow() {
+  if (!S.view.follow || video.paused || followHeld) return;
+  followHeld = true; clearTimeout(followJob); followJob = 0; $('followBack').hidden = false;
+}
+function resumeFollow(go) {
+  followHeld = false; $('followBack').hidden = true;
+  if (go && S.playIdx >= 0 && S.eps[S.cur] && S.eps[S.cur].cues[S.playIdx]) { select(S.cur, S.playIdx, { seek: false, scroll: false, wave: false }); followScroll($(`r-${S.cur}-${S.playIdx}`)); }
+}
+/* Scroll only when the playing row leaves the comfortable band, then put it a third of the way down, so the list moves
+   rarely and always the same way. Rows off screen are laid out with an estimated height, so the spot is checked again
+   on the next frames and corrected once the real rows are drawn. */
+function followScroll(el, tries = 3) {
+  if (!el || !el.isConnected) return;
+  const top = topIn(el), h = el.offsetHeight, st = list.scrollTop, ch = list.clientHeight, head = 34;
+  if (tries === 3 && top >= st + head && top + h <= st + ch - 8) return;
+  const want = Math.max(0, Math.round(top - Math.max(head, ch * 0.3)));
+  if (Math.abs(list.scrollTop - want) > 2) list.scrollTop = want;
+  if (tries > 1) requestAnimationFrame(() => { if (!followHeld && Math.abs(topIn(el) - Math.max(head, ch * 0.3) - list.scrollTop) > 4) followScroll(el, tries - 1); });
+}
 function queueFollow(ei, ci) {
   followTo = ci;
+  if (followHeld) return;
+  followScroll($(`r-${ei}-${ci}`));
   if (followJob) return;
   const fast = video.playbackRate >= 1.75;
   followJob = setTimeout(() => {
     followJob = 0;
     if (S.cur !== ei || followTo < 0 || !S.eps[ei] || !S.eps[ei].cues[followTo]) return;
-    if (document.activeElement !== ta) select(ei, followTo, { seek: false, wave: false });
-    else scrollRow(ei, followTo);
+    if (followHeld) return;
+    if (document.activeElement !== ta) select(ei, followTo, { seek: false, wave: false, scroll: false });
   }, fast ? 160 : 0);
 }
 function tick() {
@@ -811,7 +842,18 @@ video.addEventListener('loadedmetadata', () => {
   if (pending) { const p = pending; pending = null; try { video.currentTime = p.t; } catch (e) {} if (p.play) video.play().catch(() => {}); }
 });
 video.addEventListener('loadeddata', () => { if (epVideo(S.cur)) hidePh(); });
-video.addEventListener('play', () => { updateTransport(); loop(); });
+function lockEditor(on) {
+  const ed = $('editor');
+  if (on) { if (!ed.style.height) { ed.style.height = ed.offsetHeight + 'px'; ed.dataset.playLock = '1'; } }
+  else if (ed.dataset.playLock) { ed.style.height = ''; delete ed.dataset.playLock; }
+}
+video.addEventListener('play', () => { updateTransport(); lockEditor(true); if (followHeld) resumeFollow(false); loop(); });
+video.addEventListener('pause', () => lockEditor(false));
+list.addEventListener('wheel', holdFollow, { passive: true });
+list.addEventListener('touchmove', holdFollow, { passive: true });
+list.addEventListener('pointerdown', e => { if (e.target === list || e.offsetX > list.clientWidth) holdFollow(); });
+list.addEventListener('keydown', e => { if (['PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) holdFollow(); });
+$('followBack').onclick = () => resumeFollow(true);
 video.addEventListener('pause', () => { updateTransport(); tick(); });
 video.addEventListener('seeked', tick);
 video.addEventListener('timeupdate', () => { if (video.paused) tick(); });
@@ -2628,9 +2670,10 @@ function xlBook(eps, per, withIss) {
 }
 
 /* ---------- list / editor sizes: drag the bar between them, or shrink the editor with one button ---------- */
+if ('ResizeObserver' in window) { let rw = 0; new ResizeObserver(en => { const w = Math.round(en[0].contentRect.width); if (Math.abs(w - rw) > 20) { rw = w; measureRows(); } }).observe(list); }
 (function editorSize() {
   const ed = $('editor'), hs = $('hsplit'), pane = ed.parentElement;
-  const setH = h => { if (h) { ed.style.height = h + 'px'; ed.style.maxHeight = 'none'; } else { ed.style.height = ''; ed.style.maxHeight = ''; } };
+  const setH = h => { delete ed.dataset.playLock; if (h) { ed.style.height = h + 'px'; ed.style.maxHeight = 'none'; } else { ed.style.height = ''; ed.style.maxHeight = ''; } };
   const setMini = on => { ed.classList.toggle('mini', on); $('bEdMini').setAttribute('aria-pressed', String(on)); $('bEdMini').textContent = on ? 'ขยายช่องแก้' : 'ย่อช่องแก้'; if (on) setH(0); else setH(S.view.edH || 0); if (S.sel) scrollRow(S.sel.e, S.sel.c); };
   let drag = null;
   hs.addEventListener('pointerdown', e => { if (ed.classList.contains('mini')) { setMini(false); S.view.edMini = false; } drag = { y: e.clientY, h: ed.offsetHeight }; hs.setPointerCapture(e.pointerId); hs.classList.add('on'); e.preventDefault(); });
@@ -2645,7 +2688,7 @@ function xlBook(eps, per, withIss) {
 (function denseRows() {
   const setDense = on => { list.classList.toggle('dense', !!on); $('tDense').setAttribute('aria-pressed', String(!!on)); };
   setDense(S.view.dense);
-  $('tDense').onclick = () => { S.view.dense = !S.view.dense; setDense(S.view.dense); saveSettings(); if (S.sel) scrollRow(S.sel.e, S.sel.c, true); };
+  $('tDense').onclick = () => { S.view.dense = !S.view.dense; setDense(S.view.dense); saveSettings(); measureRows(); if (S.sel) scrollRow(S.sel.e, S.sel.c, true); };
 })();
 /* ---------- start ---------- */
 if (/Chrome|Chromium|Edg\//.test(navigator.userAgent)) document.body.classList.add('cvrows');

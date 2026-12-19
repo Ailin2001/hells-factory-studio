@@ -368,6 +368,8 @@ export const DICT = {
   "ขยายช่องแก้": ["Expand editor", "展开编辑区"],
   "ย่อ / ขยายช่องแก้ (เห็นรายการซับมากขึ้น)": ["Shrink / expand the editor (see more of the list)", "收起 / 展开编辑区（看到更多字幕）"],
   "แถวแน่น": ["Compact rows", "紧凑行"],
+  "▶ กลับไปคิวที่กำลังเล่น": ["▶ Back to the playing line", "▶ 回到正在播放的字幕"],
+  "รายการหยุดตามวิดีโอชั่วคราว เพราะเลื่อนดูเอง กดเพื่อกลับไปคิวที่กำลังเล่น": ["The list stopped following the video because you scrolled. Click to go back to the playing line.", "因为你手动滚动，列表暂停跟随视频。点击回到正在播放的字幕。"],
 };
 
 // Strings the app builds with numbers or names inside.

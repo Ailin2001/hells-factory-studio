@@ -194,6 +194,25 @@ try {
     check('glass look is smooth at 4×', r.maxLong < 100 && r.p99 < 50 && r.dropPct <= base.dropPct + 10, { app: r.dropPct, plainVideo: base.dropPct, p99: r.p99 }); }
   await shot('10-glass');
   await page.click('#bMenu'); await page.selectOption('#skinSel', 'y2k'); await page.keyboard.press('Escape');
+  /* the list must not pull the person back while they scroll by hand during playback */
+  {
+    await page.evaluate(() => { const v = document.getElementById('video'); v.muted = true; v.currentTime = 0; v.playbackRate = 1; return v.play(); });
+    await sleep(5000);
+    const heights = await page.evaluate(() => new Promise(res => { const l = document.getElementById('list'), hs = new Set(); const t0 = performance.now(); const f = () => { hs.add(l.clientHeight); if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res([...hs]); }; requestAnimationFrame(f); }));
+    check('list keeps the same height from cue to cue while playing', heights.length === 1, heights);
+    const lb = await page.locator('#list').boundingBox();
+    await page.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2);
+    await page.mouse.wheel(0, -400); await sleep(300);
+    const st0 = await page.evaluate(() => document.getElementById('list').scrollTop);
+    await sleep(4000);
+    const st1 = await page.evaluate(() => document.getElementById('list').scrollTop);
+    check('scrolling by hand during playback: list stays where the person put it', Math.abs(st1 - st0) < 5, { st0, st1 });
+    check('"back to the playing line" button appears', await page.isVisible('#followBack'));
+    await page.click('#followBack'); await sleep(1500);
+    const vis = await page.evaluate(() => { const lr = document.getElementById('list').getBoundingClientRect(), p = document.querySelector('.row.play'); if (!p) return 'no playing row'; const b = p.getBoundingClientRect(); return b.top >= lr.top + 20 && b.bottom <= lr.bottom; });
+    check('button brings the list back to the playing line', vis === true, vis);
+    await shot('09b-follow');
+  }
   const follow = await S('S.sel && S.sel.c');
   check('list follows the video during playback', follow > 10, follow);
   await shot('09-perf');

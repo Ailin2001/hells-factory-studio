@@ -65,7 +65,7 @@ const pk = k => 'p:' + S.pid + ':' + k;
 const curProj = () => PJ.list.find(x => x.id === S.pid) || PJ.list[0];
 const old = store.get('settings', {}) || {};
 const saved = store.get('settings2', null) || {};
-const VIEW_DEF = { autoNext: true, follow: true, overlay: true, ovColor: true, subPos: 8, rate: 1, left: null, showSrc: true, clickPlay: true, wspan: 8, aiRules: AI_RULES, aiTier: 'default' };
+const VIEW_DEF = { autoNext: true, follow: true, overlay: true, ovColor: true, subPos: 8, rate: 1, left: null, showSrc: true, clickPlay: true, edLeft: true, wspan: 8, aiRules: AI_RULES, aiTier: 'default' };
 const S = {
   pid: PJ.cur,
   view: Object.assign({}, VIEW_DEF, saved.view || {}),
@@ -2703,6 +2703,17 @@ if ('ResizeObserver' in window) { let rw = 0; new ResizeObserver(en => { const w
   window.__toggleEdMini = () => $('bEdMini').click();
   if (S.view.edMini) setMini(true); else if (S.view.edH) setH(Math.min(S.view.edH, Math.max(120, window.innerHeight - 330)));
 })();
+/* Editor under the video (left column) so the cue list gets the whole right column; turn off in the player menu. */
+function placeEditor() {
+  const ed = $('editor'), on = !!S.view.edLeft;
+  document.body.classList.toggle('edleft', on);
+  if (on) $('legend').before(ed); else $('hsplit').after(ed);
+  ed.style.height = ''; ed.style.maxHeight = ''; delete ed.dataset.playLock;
+  if (S.sel) { loadEditor(); requestAnimationFrame(() => scrollRow(S.sel.e, S.sel.c)); }
+  layoutOverlay(); measureRows();
+}
+placeEditor();
+viewChk('oEdLeft', 'edLeft', placeEditor);
 (function denseRows() {
   const setDense = on => { list.classList.toggle('dense', !!on); $('tDense').setAttribute('aria-pressed', String(!!on)); };
   setDense(S.view.dense);
@@ -2714,7 +2725,7 @@ setSaveState('none');
 $('bKeys').onclick = () => openM('mKeys');
 setInterval(() => { if (saveMode === 'dirty') saveNow(false); }, 30000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) saveNow(false); });
-$('oNext').checked = S.view.autoNext; $('oFollow').checked = S.view.follow; $('oOv').checked = S.view.overlay; $('oOvColor').checked = S.view.ovColor; $('oClickPlay').checked = S.view.clickPlay;
+$('oNext').checked = S.view.autoNext; $('oFollow').checked = S.view.follow; $('oOv').checked = S.view.overlay; $('oOvColor').checked = S.view.ovColor; $('oClickPlay').checked = S.view.clickPlay; $('oEdLeft').checked = !!S.view.edLeft;
 $('oPos').value = S.view.subPos; cap.style.bottom = S.view.subPos + '%';
 $('rate').value = String(S.view.rate);
 if ($('rate').value !== String(S.view.rate)) { S.view.rate = 1; $('rate').value = '1'; }

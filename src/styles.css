@@ -646,3 +646,9 @@ kbd{border-color:var(--frame)}
 /* "back to the playing line" button, shown over the bottom of the list after scrolling by hand during playback */
 .followback{position:relative;height:0;display:flex;justify-content:center;z-index:5}
 .followback .btn{transform:translateY(calc(-100% - 10px));background:var(--yellow);color:#2a1c05}
+
+/* editor under the video: the list takes the whole right column */
+body.edleft .hsplit{display:none}
+body.edleft .left .editor{flex:none;max-height:none;border-top:var(--bw) solid var(--frame)}
+body.edleft .left .stage{min-height:180px}
+body.edleft .left .ed-act .btn{white-space:nowrap}

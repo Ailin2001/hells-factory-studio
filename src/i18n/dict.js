@@ -27,6 +27,7 @@ export const DICT = {
   'คลิกคิว = เล่นเฉพาะคิวนั้น': ['Click a cue = play only that cue', '点击字幕 = 只播放该条'],
   'จบตอนแล้วเล่นตอนถัดไปเอง': ['Auto-play the next episode', '本集结束后自动播放下一集'],
   'รายการเลื่อนตามวิดีโอ': ['List follows the video', '列表跟随视频'],
+  'ช่องแก้อยู่ใต้วิดีโอ': ['Editor under the video', '编辑框放在视频下方'],
   'โชว์ซับไทยบนวิดีโอ': ['Show Thai subtitles on video', '在视频上显示泰语字幕'],
   'ใส่สีเพศบนวิดีโอ': ['Gender colors on video', '视频字幕显示性别颜色'],
   'ความสูงซับ': ['Subtitle height', '字幕高度'],
